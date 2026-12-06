@@ -85,7 +85,7 @@ export interface FlowerOrder {
   deliveryMethodId: string;
   deliveryMethodTitle: string;
   deliveryPrice: number;
-  paymentMethod: 'Naqd (Kuryerga)' | 'Click / Payme' | 'Telegram Pay';
+  paymentMethod: 'Naqd (Kuryerga)' | 'Click / Payme';
   cardMessage: string;
   telegramUsername?: string;
   telegramChatId?: number;

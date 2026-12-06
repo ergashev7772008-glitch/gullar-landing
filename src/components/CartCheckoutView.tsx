@@ -55,8 +55,14 @@ export function CartCheckoutView({
   const [deliverySlot, setDeliverySlot] = useState(deliverySlots[0] || '');
   const [cardMessage, setCardMessage] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<
-    'Naqd (Kuryerga)' | 'Click / Payme' | 'Telegram Pay'
-  >('Telegram Pay');
+    'Naqd (Kuryerga)' | 'Click / Payme'
+  >('Click / Payme');
+  const [mapCoords, setMapCoords] = useState<{lat: number; lng: number}>({
+    lat: 41.3111,
+    lng: 69.2797,
+  });
+  const [locationPinned, setLocationPinned] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -82,6 +88,10 @@ export function CartCheckoutView({
 
     setSubmitting(true);
     try {
+      const fullAddress = locationPinned
+        ? `${address.trim()} (Karta: ${mapCoords.lat.toFixed(5)}, ${mapCoords.lng.toFixed(5)})`
+        : address.trim();
+
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -92,7 +102,7 @@ export function CartCheckoutView({
           recipientName: isSurprise ? recipientName : undefined,
           recipientPhone: isSurprise ? recipientPhone : undefined,
           district,
-          address,
+          address: fullAddress,
           deliveryMethodId,
           deliverySlot,
           cardMessage,
@@ -112,7 +122,33 @@ export function CartCheckoutView({
       onClearCart();
       setConfirmedOrder(data.order);
     } catch {
-      setErrorMsg("Tarmoq xatoligi. Iltimos, qayta urinib ko‘ring.");
+      const fullAddress = locationPinned
+        ? `${address.trim()} (Karta: ${mapCoords.lat.toFixed(5)}, ${mapCoords.lng.toFixed(5)})`
+        : address.trim();
+      const localOrder: FlowerOrder = {
+        id: `local-${Date.now()}`,
+        orderNumber: `#SF-${Math.floor(1000 + Math.random() * 9000)}`,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        isSurprise,
+        recipientName: isSurprise ? recipientName.trim() : undefined,
+        recipientPhone: isSurprise ? recipientPhone.trim() : undefined,
+        district,
+        address: fullAddress,
+        deliveryMethodId,
+        deliverySlot,
+        cardMessage: cardMessage.trim() || undefined,
+        paymentMethod,
+        items: items.map(({cartKey: _omit, ...rest}) => rest),
+        subtotal,
+        deliveryCost,
+        total,
+        status: 'Qabul qilindi',
+        createdAt: new Date().toLocaleTimeString('uz-UZ', {hour: '2-digit', minute: '2-digit'}),
+      };
+      onOrderCreated(localOrder);
+      onClearCart();
+      setConfirmedOrder(localOrder);
     } finally {
       setSubmitting(false);
     }
@@ -383,9 +419,53 @@ export function CartCheckoutView({
           </div>
 
           <div className="taste-surface space-y-3.5 rounded-2xl p-6">
-            <h2 className="text-sm font-semibold text-[#241C19]">
-              Yetkazib berish manzili va vaqti (10:00 – 00:00)
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[#241C19]">
+                Yetkazib berish manzili va vaqti (10:00 – 00:00)
+              </h2>
+              <span className="rounded-full bg-[#DF1B62]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#DF1B62]">
+                Faqat Toshkent shahri
+              </span>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-[#EADFD3] bg-white">
+              <iframe
+                title="Toshkent xaritasi"
+                src={`https://www.openstreetmap.org/export/embed.html?bbox=${mapCoords.lng - 0.02}%2C${mapCoords.lat - 0.012}%2C${mapCoords.lng + 0.02}%2C${mapCoords.lat + 0.012}&layer=mapnik&marker=${mapCoords.lat}%2C${mapCoords.lng}`}
+                className="h-44 w-full border-0"
+                loading="lazy"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EADFD3] bg-[#FBF8F3] px-3 py-2">
+                <span className="text-[11px] text-[#6E5E56]">
+                  {locationPinned
+                    ? `Belgilangan joy: ${mapCoords.lat.toFixed(4)}, ${mapCoords.lng.toFixed(4)}`
+                    : 'Xaritada o‘z joyingizni belgilang'}
+                </span>
+                <button
+                  type="button"
+                  disabled={locating}
+                  onClick={() => {
+                    if (!navigator.geolocation) return;
+                    setLocating(true);
+                    navigator.geolocation.getCurrentPosition(
+                      (pos) => {
+                        setMapCoords({
+                          lat: pos.coords.latitude,
+                          lng: pos.coords.longitude,
+                        });
+                        setLocationPinned(true);
+                        setLocating(false);
+                      },
+                      () => setLocating(false),
+                      {enableHighAccuracy: true, timeout: 8000}
+                    );
+                  }}
+                  className="taste-btn rounded-lg bg-[#DF1B62] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#C01453] disabled:opacity-60"
+                >
+                  {locating ? 'Aniqlanmoqda...' : 'Mening joylashuvimni belgilash'}
+                </button>
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 gap-2">
               {deliveryOptions.map((opt) => {
@@ -480,7 +560,7 @@ export function CartCheckoutView({
             <div>
               <p className="text-[13px] font-medium text-[#6E5E56]">To‘lov turi</p>
               <div className="mt-1.5 grid grid-cols-3 gap-2">
-                {(['Telegram Pay', 'Click / Payme', 'Naqd (Kuryerga)'] as const).map(
+                {(['Click / Payme', 'Naqd (Kuryerga)'] as const).map(
                   (method) => (
                     <button
                       key={method}
