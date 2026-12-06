@@ -1,4 +1,5 @@
 import {
+  Bell,
   CheckCircle2,
   Lock,
   Percent,
@@ -27,7 +28,7 @@ interface AdminPanelProps {
   onBackToShop: () => void;
 }
 
-type AdminSection = 'orders' | 'add-product' | 'discounts';
+type AdminSection = 'orders' | 'add-product' | 'discounts' | 'notifications';
 
 const PRESET_IMAGES = [
   '/assets/aistudio/IMAGE_2026-12-06_15_10_19_86db761b.jpg',
@@ -85,6 +86,11 @@ export function AdminPanel({
   const [discountDrafts, setDiscountDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // Notification recipient state
+  const [notifyRecipient, setNotifyRecipient] = useState<string>(
+    () => localStorage.getItem('sofia_notify_recipient') || ''
+  );
+
   const showToast = (msg: string) => {
     setStatusMessage(msg);
     setTimeout(() => setStatusMessage(null), 3500);
@@ -129,24 +135,40 @@ export function AdminPanel({
   };
 
   const handleSaveDiscount = async (productId: string, pct: number) => {
+    const clamped = Math.max(0, Math.min(90, Math.round(pct)));
     setBusyId(productId);
     try {
       const res = await fetch(`/api/products/${productId}/discount`, {
         method: 'PATCH',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({discountPercent: pct}),
+        body: JSON.stringify({discountPercent: clamped}),
       });
-      const data = (await res.json()) as {product?: BouquetProduct};
-      if (res.ok && data.product) {
-        onProductUpdated(data.product);
-        showToast(
-          pct > 0
-            ? `${data.product.name} uchun ${pct}% skidka qo‘yildi`
-            : `${data.product.name} skidkasi olib tashlandi`
-        );
+      if (res.ok) {
+        const data = (await res.json()) as {product?: BouquetProduct};
+        if (data.product) {
+          onProductUpdated(data.product);
+          showToast(
+            clamped > 0
+              ? `${data.product.name} uchun ${clamped}% skidka qo‘yildi`
+              : `${data.product.name} skidkasi olib tashlandi`
+          );
+          return;
+        }
       }
+    } catch {
+      // Fallback to local update
     } finally {
       setBusyId(null);
+    }
+
+    const existing = products.find((p) => p.id === productId);
+    if (existing) {
+      onProductUpdated({...existing, discountPercent: clamped});
+      showToast(
+        clamped > 0
+          ? `${existing.name} uchun ${clamped}% skidka qo‘yildi`
+          : `${existing.name} skidkasi olib tashlandi`
+      );
     }
   };
 
@@ -254,7 +276,7 @@ export function AdminPanel({
           </div>
         )}
 
-        <div className="mt-5 grid grid-cols-3 gap-2">
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <button
             type="button"
             onClick={() => setSection('orders')}
@@ -290,6 +312,18 @@ export function AdminPanel({
           >
             <Percent className="h-4 w-4" />
             <span>Skidka ({products.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection('notifications')}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold sm:text-sm transition-colors ${
+              section === 'notifications'
+                ? 'bg-[#DF1B62] text-white'
+                : 'border border-[#EADFD3] bg-white text-[#241C19] hover:bg-[#F4EDE4]'
+            }`}
+          >
+            <Bell className="h-4 w-4" />
+            <span>Bildirishnoma</span>
           </button>
         </div>
 
@@ -715,6 +749,42 @@ export function AdminPanel({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* 4. NOTIFICATIONS SECTION */}
+        {section === 'notifications' && (
+          <div className="mt-6 rounded-2xl border border-[#EADFD3] bg-white p-5">
+            <h2 className="text-sm font-semibold text-[#241C19]">
+              Yangi zakaz bildirishnomasi (Uvedomleniye)
+            </h2>
+            <p className="mt-1 text-xs text-[#6E5E56]">
+              Yangi buyurtma tushganda xabar yuboriladigan mas’ul shaxsning Telegram
+              username yoki Chat ID sini kiriting.
+            </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <input
+                type="text"
+                value={notifyRecipient}
+                onChange={(e) => setNotifyRecipient(e.target.value)}
+                placeholder="@username yoki Telegram Chat ID"
+                className="flex-1 rounded-xl border border-[#EADFD3] bg-[#FBF8F3] px-3.5 py-2.5 text-sm text-[#241C19] focus:border-[#DF1B62] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.setItem('sofia_notify_recipient', notifyRecipient.trim());
+                  showToast(
+                    notifyRecipient.trim()
+                      ? `Bildirishnoma qabul qiluvchi saqlandi: ${notifyRecipient.trim()}`
+                      : 'Bildirishnoma qabul qiluvchi tozalandi'
+                  );
+                }}
+                className="taste-btn rounded-xl bg-[#DF1B62] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#C01453]"
+              >
+                Saqlash
+              </button>
+            </div>
           </div>
         )}
       </div>

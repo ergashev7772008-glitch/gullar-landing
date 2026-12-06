@@ -81,8 +81,14 @@ export function CartCheckoutView({
     e.preventDefault();
     setErrorMsg(null);
 
-    if (!customerName.trim() || customerPhone.trim().length < 9 || !address.trim()) {
-      setErrorMsg("Iltimos, ismingiz, telefon raqamingiz va manzilni to‘liq kiriting.");
+    const phoneDigits = customerPhone.replace(/\D/g, '');
+    if (!/^998\d{9}$/.test(phoneDigits)) {
+      setErrorMsg("Iltimos, to‘g‘ri O‘zbekiston telefon raqamini kiriting (+998 XX XXX XX XX).");
+      return;
+    }
+
+    if (!customerName.trim() || !address.trim()) {
+      setErrorMsg("Iltimos, ismingiz va manzilni to‘liq kiriting.");
       return;
     }
 
