@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --color-pearl: #FBF8F3;
+  --color-pearl-silk: #F4EDE4;
+  --color-pearl-border: #EADFD3;
+  --color-ink: #241C19;
+  --color-taupe: #6E5E56;
+  --color-hotpink: #DF1B62;
+  --color-hotpink-hover: #C01453;
+  --color-tangerine: #D95204;
+}
+
+:root {
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #FBF8F3;
+    color: #241C19;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Taste Skill micro-interaction layer: crisp lift, zoom, button step/press */
+.taste-surface {
+  background-color: rgba(251, 248, 243, 0.94);
+  border: 1px solid #EADFD3;
+  box-shadow: 0 8px 28px -12px rgba(36, 28, 25, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.taste-card {
+  background-color: rgba(251, 248, 243, 0.95);
+  border: 1px solid #EADFD3;
+  box-shadow: 0 6px 22px -10px rgba(36, 28, 25, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:
+    transform 180ms var(--ease-ui),
+    border-color 180ms var(--ease-ui),
+    box-shadow 180ms var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .taste-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(36, 28, 25, 0.24);
+    box-shadow: 0 14px 30px -14px rgba(36, 28, 25, 0.18);
+  }
+
+  .taste-card:hover .taste-photo {
+    transform: scale(1.03);
+  }
+}
+
+.taste-photo {
+  transition: transform 600ms var(--ease-enter);
+}
+
+.taste-btn {
+  transition:
+    transform 150ms var(--ease-ui),
+    background-color 150ms var(--ease-ui),
+    border-color 150ms var(--ease-ui),
+    color 150ms var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .taste-btn:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+}
+
+.taste-btn:not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: 90ms;
+}
+
+@keyframes tasteEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.taste-enter {
+  animation: tasteEnter 520ms var(--ease-enter) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

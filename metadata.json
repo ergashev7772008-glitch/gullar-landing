@@ -1,0 +1,6 @@
+{
+  "name": "Lola & Barg — Gullar va Buketlar Bot-Do'koni",
+  "description": "Ko'zga yoqimli ranglar uyg'unligidagi yangi gullar, mualliflik buketlari va tezkor yetkazib berish xizmatiga ega Telegram bot va mini-ilova.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
