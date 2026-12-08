@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import swingLakeBackdrop from './assets/images/swing_lake_backdrop_1796549517881.jpg';
+import pinterestBackdrop from './assets/images/pinterest_backdrop.jpg';
 import {AdminPanel} from './components/AdminPanel';
 import {BottomTabBar} from './components/BottomTabBar';
 import {CartCheckoutView, type CartItem} from './components/CartCheckoutView';
@@ -190,7 +190,7 @@ export default function App() {
         aria-hidden="true"
       >
         <img
-          src={swingLakeBackdrop}
+          src={pinterestBackdrop}
           alt=""
           referrerPolicy="no-referrer"
           className="h-full w-full object-cover object-center opacity-100"
