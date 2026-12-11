@@ -1,3 +1,4 @@
+import {ProductEditor} from './ProductEditor';
 import {
   Bell,
   CheckCircle2,
@@ -9,7 +10,7 @@ import {
   Truck,
   XCircle,
 } from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {
   CATEGORIES,
   formatSom,
@@ -20,6 +21,8 @@ import {
 
 interface AdminPanelProps {
   products: BouquetProduct[];
+  auth: string;
+  onUnlock: (auth: string) => void;
   orders: FlowerOrder[];
   onProductCreated: (product: BouquetProduct) => void;
   onProductUpdated: (product: BouquetProduct) => void;
@@ -43,19 +46,19 @@ const PRESET_IMAGES = [
 
 const STATUS_BADGE: Record<OrderStatus, string> = {
   'Qabul qilindi': 'bg-amber-100 text-amber-800 border-amber-200',
-  'Yig‘ilmoqda': 'bg-blue-100 text-blue-800 border-blue-200',
-  'Yo‘lda': 'bg-purple-100 text-purple-800 border-purple-200',
-  'Topshirildi': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  'Florist tayyorlamoqda': 'bg-blue-100 text-blue-800 border-blue-200',
+  "Kuryer yo'lda": 'bg-purple-100 text-purple-800 border-purple-200',
+  'Yetkazib berildi': 'bg-emerald-100 text-emerald-800 border-emerald-200',
 };
 
 const NEXT_STATUS: Partial<Record<OrderStatus, {label: string; next: OrderStatus}>> = {
-  'Qabul qilindi': {label: 'Qabul qilish (Yig‘ishga o‘tkazish)', next: 'Yig‘ilmoqda'},
-  'Yig‘ilmoqda': {label: 'Kuryerga berish (Yo‘lda)', next: 'Yo‘lda'},
-  'Yo‘lda': {label: 'Topshirildi deb belgilash', next: 'Topshirildi'},
+  'Qabul qilindi': {label: 'Qabul qilish (Yig‘ishga o‘tkazish)', next: 'Florist tayyorlamoqda'},
+  'Florist tayyorlamoqda': {label: 'Kuryerga berish (Yo‘lda)', next: "Kuryer yo'lda"},
+  "Kuryer yo'lda": {label: 'Topshirildi deb belgilash', next: 'Yetkazib berildi'},
 };
 
 export function AdminPanel({
-  products,
+  products, auth, onUnlock,
   orders,
   onProductCreated,
   onProductUpdated,
@@ -63,9 +66,6 @@ export function AdminPanel({
   onAdvanceOrderStatus,
   onBackToShop,
 }: AdminPanelProps) {
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(
-    () => sessionStorage.getItem('sofia_admin_unlocked') === '1'
-  );
   const [passcodeInput, setPasscodeInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [section, setSection] = useState<AdminSection>('orders');
@@ -87,9 +87,11 @@ export function AdminPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // Notification recipient state
-  const [notifyRecipient, setNotifyRecipient] = useState<string>(
-    () => localStorage.getItem('sofia_notify_recipient') || ''
-  );
+  const [notifyRecipient, setNotifyRecipient] = useState('');
+  useEffect(() => {
+    if (auth) fetch('/api/admin/recipient', {headers: {Authorization: auth}})
+      .then(res => res.ok ? res.json() : null).then(data => {if (data) setNotifyRecipient(data.recipient);}).catch(() => {});
+  }, [auth]);
 
   const showToast = (msg: string) => {
     setStatusMessage(msg);
@@ -104,7 +106,7 @@ export function AdminPanel({
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', Authorization: auth},
         body: JSON.stringify({
           name: name.trim(),
           category,
@@ -129,7 +131,7 @@ export function AdminPanel({
       } else {
         showToast(data.error || 'Xatolik yuz berdi');
       }
-    } finally {
+    } catch { showToast('Mahsulot saqlanmadi.'); } finally {
       setSubmitting(false);
     }
   };
@@ -140,7 +142,7 @@ export function AdminPanel({
     try {
       const res = await fetch(`/api/products/${productId}/discount`, {
         method: 'PATCH',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', Authorization: auth},
         body: JSON.stringify({discountPercent: clamped}),
       });
       if (res.ok) {
@@ -155,48 +157,37 @@ export function AdminPanel({
           return;
         }
       }
+      showToast('Chegirma saqlanmadi.');
     } catch {
-      // Fallback to local update
-    } finally {
-      setBusyId(null);
-    }
-
-    const existing = products.find((p) => p.id === productId);
-    if (existing) {
-      onProductUpdated({...existing, discountPercent: clamped});
-      showToast(
-        clamped > 0
-          ? `${existing.name} uchun ${clamped}% skidka qo‘yildi`
-          : `${existing.name} skidkasi olib tashlandi`
-      );
-    }
+      showToast('Server bilan aloqa yo‘q.');
+    } finally { setBusyId(null); }
   };
 
   const handleDeleteProduct = async (productId: string, productName: string) => {
     setBusyId(productId);
     try {
-      const res = await fetch(`/api/products/${productId}`, {method: 'DELETE'});
+      const res = await fetch(`/api/products/${productId}`, {method: 'DELETE', headers: {Authorization: auth}});
       if (res.ok) {
         onProductDeleted(productId);
         showToast(`"${productName}" o‘chirildi`);
-      }
-    } finally {
+      } else { showToast('Mahsulot o‘chirilmadi.'); }
+    } catch { showToast('Serverga ulanib bo‘lmadi.'); } finally {
       setBusyId(null);
     }
   };
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (passcodeInput.trim() === 'admin 1234') {
-      sessionStorage.setItem('sofia_admin_unlocked', '1');
-      setIsUnlocked(true);
-      setAuthError(null);
-    } else {
-      setAuthError('Kod noto‘g‘ri. Qaytadan urinib ko‘ring.');
-    }
+    const header = 'Bearer ' + encodeURIComponent(passcodeInput);
+    try {
+      const response = await fetch('/api/admin/login', {method: 'POST', headers: {Authorization: header}});
+      if (!response.ok) { setAuthError('Kodni tekshirib, qayta urinib ko‘ring.'); return; }
+      onUnlock(header);
+      setPasscodeInput('');
+    } catch { setAuthError('Serverga ulanishda xato.'); }
   };
 
-  if (!isUnlocked) {
+  if (!auth) {
     return (
       <section className="mx-auto max-w-md px-4 py-12 sm:px-6">
         <div className="taste-surface rounded-2xl p-6 text-center">
@@ -327,6 +318,7 @@ export function AdminPanel({
           </button>
         </div>
 
+        {section === 'discounts' && <ProductEditor products={products} auth={auth} onSaved={onProductUpdated}/>}
         {/* 1. ORDERS SECTION */}
         {section === 'orders' && (
           <div className="mt-6 space-y-4">
@@ -340,64 +332,7 @@ export function AdminPanel({
             ) : (
               orders.map((order) => {
                 const nextAction = NEXT_STATUS[order.status];
-                const handleUnlock = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passcodeInput.trim() === 'admin 1234') {
-      sessionStorage.setItem('sofia_admin_unlocked', '1');
-      setIsUnlocked(true);
-      setAuthError(null);
-    } else {
-      setAuthError('Kod noto‘g‘ri. Qaytadan urinib ko‘ring.');
-    }
-  };
-
-  if (!isUnlocked) {
-    return (
-      <section className="mx-auto max-w-md px-4 py-12 sm:px-6">
-        <div className="taste-surface rounded-2xl p-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DF1B62]/10 text-[#DF1B62]">
-            <Lock className="h-6 w-6" />
-          </div>
-          <h1 className="mt-4 font-display text-xl font-semibold text-[#241C19]">
-            Admin Panelga kirish
-          </h1>
-          <p className="mt-1 text-xs text-[#6E5E56]">
-            Davom etish uchun maxsus kodni kiriting
-          </p>
-          <form onSubmit={handleUnlock} className="mt-5 space-y-3">
-            <input
-              type="password"
-              value={passcodeInput}
-              onChange={(e) => setPasscodeInput(e.target.value)}
-              placeholder="Kodni kiriting..."
-              autoFocus
-              className="w-full rounded-xl border border-[#EADFD3] bg-white px-4 py-2.5 text-center text-sm text-[#241C19] focus:border-[#DF1B62] focus:outline-none"
-            />
-            {authError && (
-              <p className="text-xs font-medium text-red-600">{authError}</p>
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={onBackToShop}
-                className="taste-btn flex-1 rounded-xl border border-[#EADFD3] bg-white px-4 py-2.5 text-sm font-medium text-[#241C19] hover:bg-[#F4EDE4]"
-              >
-                Orqaga
-              </button>
-              <button
-                type="submit"
-                className="taste-btn flex-1 rounded-xl bg-[#DF1B62] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#C01453]"
-              >
-                Kirish
-              </button>
-            </div>
-          </form>
-        </div>
-      </section>
-    );
-  }
-
-  return (
+                return (
                   <div
                     key={order.id}
                     className="rounded-2xl border border-[#EADFD3] bg-white p-4 shadow-sm"
@@ -612,64 +547,7 @@ export function AdminPanel({
               const discountedPrice =
                 currentPct > 0 ? Math.round(basePrice * (1 - currentPct / 100)) : basePrice;
 
-              const handleUnlock = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passcodeInput.trim() === 'admin 1234') {
-      sessionStorage.setItem('sofia_admin_unlocked', '1');
-      setIsUnlocked(true);
-      setAuthError(null);
-    } else {
-      setAuthError('Kod noto‘g‘ri. Qaytadan urinib ko‘ring.');
-    }
-  };
-
-  if (!isUnlocked) {
-    return (
-      <section className="mx-auto max-w-md px-4 py-12 sm:px-6">
-        <div className="taste-surface rounded-2xl p-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DF1B62]/10 text-[#DF1B62]">
-            <Lock className="h-6 w-6" />
-          </div>
-          <h1 className="mt-4 font-display text-xl font-semibold text-[#241C19]">
-            Admin Panelga kirish
-          </h1>
-          <p className="mt-1 text-xs text-[#6E5E56]">
-            Davom etish uchun maxsus kodni kiriting
-          </p>
-          <form onSubmit={handleUnlock} className="mt-5 space-y-3">
-            <input
-              type="password"
-              value={passcodeInput}
-              onChange={(e) => setPasscodeInput(e.target.value)}
-              placeholder="Kodni kiriting..."
-              autoFocus
-              className="w-full rounded-xl border border-[#EADFD3] bg-white px-4 py-2.5 text-center text-sm text-[#241C19] focus:border-[#DF1B62] focus:outline-none"
-            />
-            {authError && (
-              <p className="text-xs font-medium text-red-600">{authError}</p>
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={onBackToShop}
-                className="taste-btn flex-1 rounded-xl border border-[#EADFD3] bg-white px-4 py-2.5 text-sm font-medium text-[#241C19] hover:bg-[#F4EDE4]"
-              >
-                Orqaga
-              </button>
-              <button
-                type="submit"
-                className="taste-btn flex-1 rounded-xl bg-[#DF1B62] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#C01453]"
-              >
-                Kirish
-              </button>
-            </div>
-          </form>
-        </div>
-      </section>
-    );
-  }
-
-  return (
+              return (
                 <div
                   key={product.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EADFD3] bg-white p-3.5"
@@ -772,13 +650,14 @@ export function AdminPanel({
               />
               <button
                 type="button"
-                onClick={() => {
-                  localStorage.setItem('sofia_notify_recipient', notifyRecipient.trim());
-                  showToast(
-                    notifyRecipient.trim()
-                      ? `Bildirishnoma qabul qiluvchi saqlandi: ${notifyRecipient.trim()}`
-                      : 'Bildirishnoma qabul qiluvchi tozalandi'
-                  );
+                onClick={async () => {
+                  try {
+                    const res = await fetch('/api/admin/recipient', {method: 'PUT',
+                      headers: {Authorization: auth, 'Content-Type': 'application/json'},
+                      body: JSON.stringify({recipient: notifyRecipient.trim()})});
+                    const data = await res.json();
+                    showToast(res.ok ? 'Qabul qiluvchi saqlandi.' : data.error);
+                  } catch { showToast('Saqlanmadi. Qayta urinib ko‘ring.'); }
                 }}
                 className="taste-btn rounded-xl bg-[#DF1B62] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#C01453]"
               >

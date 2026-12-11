@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import pinterestBackdrop from './assets/images/pinterest_backdrop.jpg';
 import {AdminPanel} from './components/AdminPanel';
 import {BottomTabBar} from './components/BottomTabBar';
@@ -6,7 +6,7 @@ import {CartCheckoutView, type CartItem} from './components/CartCheckoutView';
 import {CatalogSection} from './components/CatalogSection';
 import {MiniAppHeader, type MiniAppTab} from './components/MiniAppHeader';
 import {
-  BOUQUET_CATALOG,
+  BOUQUET_CATALOG, storefrontProduct,
   DELIVERY_OPTIONS,
   DELIVERY_SLOTS,
   TASHKENT_DISTRICTS,
@@ -18,11 +18,9 @@ import {
 } from './data/catalog';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<MiniAppTab>(() =>
-    window.location.pathname === '/admin' || window.location.hash === '#admin'
-      ? 'admin'
-      : 'catalog'
-  );
+  const [activeTab, setActiveTab] = useState<MiniAppTab>('catalog');
+  const [auth, setAuth] = useState('');
+  const revision = useRef(0);
   const [products, setProducts] = useState<BouquetProduct[]>(BOUQUET_CATALOG);
   const [orders, setOrders] = useState<FlowerOrder[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -38,25 +36,38 @@ export default function App() {
       webApp.setBackgroundColor?.('#FBF8F3');
     }
 
-    fetch('/api/products')
-      .then((res) => res.json())
-      .then((data: {catalog?: BouquetProduct[]}) => {
-        if (Array.isArray(data.catalog)) {
-          setProducts(data.catalog);
+    let mounted = true;
+    let refreshing = false;
+    async function refresh() {
+      if (refreshing || document.hidden) return;
+      refreshing = true;
+      const requestRevision = revision.current;
+      try {
+        const response = await fetch('/api/products', {cache: 'no-store'});
+        if (response.ok) {
+          const data = await response.json();
+          if (mounted && requestRevision === revision.current && Array.isArray(data.catalog)) setProducts(data.catalog);
         }
-      })
-      .catch(() => {});
-
-    fetch('/api/orders')
-      .then((res) => res.json())
-      .then((data: {orders?: FlowerOrder[]}) => {
-        if (Array.isArray(data.orders)) {
-          setOrders(data.orders);
+        if (auth) {
+          const res = await fetch('/api/orders', {headers: {Authorization: auth}, cache: 'no-store'});
+          if (mounted && res.ok) setOrders((await res.json()).orders);
         }
-      })
-      .catch(() => {});
-  }, []);
+      } catch { /* Keep the last catalog during network interruptions. */ }
+      finally { refreshing = false; }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 10000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [auth]);
 
+  const catalog = useMemo(() => products.map(storefrontProduct), [products]);
   const cartCount = useMemo(
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
     [cart]
@@ -90,6 +101,7 @@ export default function App() {
   }, [activeTab, cartCount, cartSubtotal]);
 
   const handleSelectTab = (tab: MiniAppTab) => {
+    if (tab !== 'admin') { setAuth(''); setOrders([]); }
     setActiveTab(tab);
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
@@ -163,7 +175,7 @@ export default function App() {
     try {
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PATCH',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', Authorization: auth},
         body: JSON.stringify({status: nextStatus}),
       });
       if (res.ok) {
@@ -175,12 +187,8 @@ export default function App() {
           return;
         }
       }
-    } catch {
-      // Fallback to local state update when backend is unreachable
-    }
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? {...o, status: nextStatus} : o))
-    );
+      window.alert('Buyurtma holati saqlanmadi.');
+    } catch { window.alert('Serverga ulanishda xato.'); }
   };
 
   return (
@@ -208,23 +216,23 @@ export default function App() {
         <main className={activeTab === 'admin' ? 'pb-10' : 'pb-24'}>
           {activeTab === 'catalog' && (
             <CatalogSection
-              products={products}
+              products={catalog}
               telegramUserFirstName={tgUser?.first_name}
               onAddToCart={handleAddToCart}
             />
           )}
 
           {activeTab === 'admin' && (
-            <AdminPanel
+            <AdminPanel auth={auth} onUnlock={setAuth}
               products={products}
               orders={orders}
-              onProductCreated={(product) => setProducts((prev) => [...prev, product])}
-              onProductUpdated={(updated) =>
-                setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
-              }
-              onProductDeleted={(productId) =>
-                setProducts((prev) => prev.filter((p) => p.id !== productId))
-              }
+              onProductCreated={(product) => { revision.current++; setProducts(prev => [...prev.filter(p => p.id !== product.id), product]); }}
+              onProductUpdated={(updated) => { revision.current++;
+                setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+              }}
+              onProductDeleted={(productId) => { revision.current++;
+                setProducts((prev) => prev.filter((p) => p.id !== productId));
+              }}
               onAdvanceOrderStatus={handleAdvanceOrderStatus}
               onBackToShop={() => handleSelectTab('catalog')}
             />

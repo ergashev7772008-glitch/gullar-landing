@@ -120,3 +120,8 @@
     transition-duration: 0.01ms !important;
   }
 }
+.admin-editor form { display: grid; gap: .8rem; max-width: 38rem; margin-top: 1rem; }
+.admin-editor form label { display: grid; gap: .3rem; font-size: .875rem; }
+.admin-editor form :is(input, select, textarea) { border: 1px solid #b6a497; background: white; border-radius: .5rem; padding: .5rem; min-width: 0; }
+.admin-editor form input[type=color] { height: 2.5rem; padding: .2rem; }
+.admin-editor form button { background: #b41b55; color: white; padding: .65rem 1rem; border-radius: .6rem; }

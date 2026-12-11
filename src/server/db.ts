@@ -102,6 +102,7 @@ db.exec(`
 
 function ensureGalleryColumn(): void {
   const cols = db.prepare('PRAGMA table_info(bouquets)').all() as Array<{name: string}>;
+  if (!cols.some(c => c.name === 'discount_percent')) db.exec('ALTER TABLE bouquets ADD COLUMN discount_percent INTEGER NOT NULL DEFAULT 0');
   if (!cols.some((c) => c.name === 'gallery_json')) {
     db.exec('ALTER TABLE bouquets ADD COLUMN gallery_json TEXT;');
   }
@@ -110,6 +111,7 @@ function ensureGalleryColumn(): void {
 function syncCatalogData(): void {
   ensureGalleryColumn();
 
+  if (getSetting('catalog_palette_v2')) return;
   const legacyIds = [
     'blush-peony-atelier',
     'velvet-damask-roses',
@@ -127,21 +129,30 @@ function syncCatalogData(): void {
         id, name, category, subtitle, description, image, gallery_json,
         delivery_time, featured, palette_json, sizes_json, sort_order
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        name = excluded.name,
-        category = excluded.category,
-        subtitle = excluded.subtitle,
-        description = excluded.description,
-        image = excluded.image,
-        gallery_json = excluded.gallery_json,
-        delivery_time = excluded.delivery_time,
-        featured = excluded.featured,
-        palette_json = excluded.palette_json,
-        sizes_json = excluded.sizes_json,
-        sort_order = excluded.sort_order
+      ON CONFLICT(id) DO NOTHING
     `);
 
+    // Upgrade only the original seed colors, preserving customized palettes.
+    const oldPalettes: Record<string, string> = {
+      "gigant-gortenziya-atirgul": "[{\"name\":\"Yorqin fuksiya\",\"hex\":\"#DF1B62\"},{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"}]",
+      "sofia-fuksiya-savat": "[{\"name\":\"Yorqin fuksiya\",\"hex\":\"#DF1B62\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"}]",
+      "nozik-pushti-savat": "[{\"name\":\"Mayin pushti\",\"hex\":\"#DF1B62\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Shaftoli krem\",\"hex\":\"#F4EDE4\"}]",
+      "oq-marvarid-savat": "[{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Krem ipak\",\"hex\":\"#F4EDE4\"},{\"name\":\"Iliq asal\",\"hex\":\"#FFF0E4\"}]",
+      "qishki-yoqut-savat": "[{\"name\":\"Yoqut qizil\",\"hex\":\"#DF1B62\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Oltin sariq\",\"hex\":\"#D95204\"}]",
+      "yoqut-xrizantema-quti": "[{\"name\":\"Yoqut qizil\",\"hex\":\"#DF1B62\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"}]",
+      "liliya-xrizantema-quti": "[{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Yorqin fuksiya\",\"hex\":\"#DF1B62\"}]",
+      "osmon-pushti-buket": "[{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"},{\"name\":\"Yorqin fuksiya\",\"hex\":\"#DF1B62\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"}]",
+      "moviy-krem-buket": "[{\"name\":\"Shaftoli krem\",\"hex\":\"#FFF0E4\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"}]",
+      "shabnam-pushti-buket": "[{\"name\":\"Yorqin fuksiya\",\"hex\":\"#DF1B62\"},{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"}]",
+      "fuksiya-yalpiz-buket": "[{\"name\":\"Yorqin fuksiya\",\"hex\":\"#DF1B62\"},{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"},{\"name\":\"Shaftoli krem\",\"hex\":\"#FFF0E4\"}]",
+      "sapfir-krem-buket": "[{\"name\":\"Shaftoli krem\",\"hex\":\"#FFF0E4\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Krem ipak\",\"hex\":\"#F4EDE4\"}]",
+      "fuksiya-atirgul-dasta": "[{\"name\":\"Yorqin fuksiya\",\"hex\":\"#DF1B62\"},{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"}]",
+      "jumiliya-atirgul-dasta": "[{\"name\":\"Mayin pushti\",\"hex\":\"#FCE7EF\"},{\"name\":\"Marvarid oq\",\"hex\":\"#FBF8F3\"},{\"name\":\"Yorqin fuksiya\",\"hex\":\"#DF1B62\"}]"
+};
+    const migrateColors = db.prepare('UPDATE bouquets SET palette_json=? WHERE id=? AND palette_json=?');
+    const needsPaletteMigration = !getSetting('catalog_palette_v2');
     BOUQUET_CATALOG.forEach((b, idx) => {
+      if (needsPaletteMigration) migrateColors.run(JSON.stringify(b.palette), b.id, oldPalettes[b.id]);
       upsertBouquet.run(
         b.id,
         b.name,
@@ -157,6 +168,7 @@ function syncCatalogData(): void {
         idx
       );
     });
+    if (needsPaletteMigration) setSetting('catalog_palette_v2', '1');
   }
 }
 
@@ -496,4 +508,16 @@ export function getDbStats() {
   };
 }
 
-syncCatalogData();
+export function saveCatalogProduct(p: BouquetProduct, _original: BouquetProduct) {
+  return Boolean(db.prepare('UPDATE bouquets SET name=?, subtitle=?, description=?, palette_json=?, sizes_json=? WHERE id=?')
+    .run(p.name, p.subtitle, p.description, JSON.stringify(p.palette), JSON.stringify(p.sizes), p.id).changes);
+}
+
+db.exec('BEGIN');
+try {
+  syncCatalogData();
+  db.exec('COMMIT');
+} catch (error) {
+  db.exec('ROLLBACK');
+  throw error;
+}

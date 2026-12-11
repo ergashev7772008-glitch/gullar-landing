@@ -10,28 +10,17 @@ import {
   DELIVERY_OPTIONS,
   DELIVERY_SLOTS,
   TASHKENT_DISTRICTS,
-  formatSom,
+  formatSom, storefrontProduct,
   type FlowerOrder,
   type OrderItemRecord,
   type OrderStatus,
 } from './src/data/catalog.ts';
-import {
-  clearBotSession,
-  createProductInDb,
-  deleteProductFromDb,
-  getBotSession,
-  getCatalogFromDb,
-  getDbStats,
-  getNextOrderNumber,
-  getOrdersFromDb,
-  getSetting,
-  insertOrderToDb,
-  setBotSession,
-  setSetting,
-  updateOrderStatusInDb,
-  updateProductDiscountInDb,
-  upsertTelegramUser,
-} from './src/server/db.ts';
+import {randomUUID} from 'node:crypto';
+import {requireAdmin, editedProduct} from './src/server/admin.ts';
+import * as cloud from './src/server/redis.ts';
+const storage = process.env.VERCEL ? cloud : await import('./src/server/db.ts');
+const {clearBotSession, createProductInDb, deleteProductFromDb, getBotSession, getCatalogFromDb, getDbStats, getNextOrderNumber, getOrdersFromDb, getSetting, insertOrderToDb, setBotSession, setSetting, updateOrderStatusInDb, updateProductDiscountInDb, upsertTelegramUser, saveCatalogProduct} = storage;
+
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,8 +45,8 @@ function isPublicHttpsUrl(url: string): boolean {
   );
 }
 
-function getActiveMiniAppUrl(): string {
-  const saved = getSetting('miniapp_url');
+async function getActiveMiniAppUrl(): Promise<string> {
+  const saved = await getSetting('miniapp_url');
   if (saved && isPublicHttpsUrl(saved)) {
     return saved;
   }
@@ -66,7 +55,7 @@ function getActiveMiniAppUrl(): string {
 
 async function syncTelegramMenuButton(): Promise<void> {
   if (!TELEGRAM_BOT_TOKEN) return;
-  const activeUrl = getActiveMiniAppUrl();
+  const activeUrl = await getActiveMiniAppUrl();
   if (isPublicHttpsUrl(activeUrl)) {
     await telegramApiCall('setChatMenuButton', {
       menu_button: {
@@ -110,10 +99,10 @@ interface BotReplyPayload {
   buttons: Array<Array<{text: string; actionType: 'webapp' | 'callback' | 'url'; value: string}>>;
 }
 
-function buildBotReply(command: string, orders: FlowerOrder[]): BotReplyPayload {
+async function buildBotReply(command: string, orders: FlowerOrder[]): Promise<BotReplyPayload> {
   const normalized = command.trim().toLowerCase();
-  const catalog = getCatalogFromDb();
-  const activeUrl = getActiveMiniAppUrl();
+  const catalog = (await getCatalogFromDb()).map(storefrontProduct);
+  const activeUrl = await getActiveMiniAppUrl();
   const hasPublic = isPublicHttpsUrl(activeUrl);
   const webAppRow: Array<{text: string; actionType: 'webapp' | 'callback'; value: string}> =
     hasPublic
@@ -275,8 +264,8 @@ async function sendTelegramPhoto(
 }
 
 async function handleTelegramUpdate(update: Record<string, unknown>): Promise<void> {
-  const orders = getOrdersFromDb();
-  const catalog = getCatalogFromDb();
+  const orders = await getOrdersFromDb();
+  const catalog = (await getCatalogFromDb()).map(storefrontProduct);
   const message = update.message as
     | {chat?: {id: number}; from?: {first_name?: string; username?: string}; text?: string}
     | undefined;
@@ -292,11 +281,11 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
   if (message?.chat?.id && message.text) {
     const chatId = message.chat.id;
     const text = message.text.trim();
-    upsertTelegramUser(chatId, message.from?.first_name, message.from?.username);
+    await upsertTelegramUser(chatId, message.from?.first_name, message.from?.username);
 
     if (text.startsWith('/')) {
-      clearBotSession(chatId);
-      const reply = buildBotReply(text, orders);
+      await clearBotSession(chatId);
+      const reply = await buildBotReply(text, orders);
       await telegramApiCall('sendMessage', {
         chat_id: chatId,
         text: reply.text,
@@ -305,10 +294,10 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
       return;
     }
 
-    const pending = getBotSession(chatId);
+    const pending = await getBotSession(chatId);
     if (pending) {
       if (pending.step === 'phone') {
-        setBotSession(chatId, {
+        await setBotSession(chatId, {
           ...pending,
           phone: text,
           step: 'address',
@@ -323,14 +312,14 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
       if (pending.step === 'address') {
         const product = catalog.find((p) => p.id === pending.productId);
         const size = product?.sizes.find((s) => s.id === pending.sizeId) || product?.sizes[0];
-        clearBotSession(chatId);
+        await clearBotSession(chatId);
 
         if (product && size) {
           const deliveryPrice = size.price >= 600000 ? 0 : 25000;
           const total = size.price + deliveryPrice;
-          const orderNumber = getNextOrderNumber();
+          const orderNumber = await getNextOrderNumber();
           const newOrder: FlowerOrder = {
-            id: `ord-${Date.now()}`,
+            id: `ord-${randomUUID()}`,
             orderNumber,
             createdAt: new Date().toISOString(),
             status: 'Qabul qilindi',
@@ -360,7 +349,7 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
             subtotal: size.price,
             total,
           };
-          insertOrderToDb(newOrder);
+          await insertOrderToDb(newOrder);
 
           await telegramApiCall('sendMessage', {
             chat_id: chatId,
@@ -383,7 +372,7 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
       }
     }
 
-    const reply = buildBotReply(text, orders);
+    const reply = await buildBotReply(text, orders);
     await telegramApiCall('sendMessage', {
       chat_id: chatId,
       text: reply.text,
@@ -392,7 +381,7 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
   } else if (callback?.message?.chat?.id && callback.data) {
     const chatId = callback.message.chat.id;
     const data = callback.data;
-    upsertTelegramUser(chatId, callback.from?.first_name, callback.from?.username);
+    await upsertTelegramUser(chatId, callback.from?.first_name, callback.from?.username);
     await telegramApiCall('answerCallbackQuery', {callback_query_id: callback.id});
 
     if (data.startsWith('view:')) {
@@ -433,7 +422,7 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
       const product = catalog.find((p) => p.id === productId);
       const size = product?.sizes.find((s) => s.id === sizeId);
       if (product && size) {
-        setBotSession(chatId, {productId, sizeId, step: 'phone'});
+        await setBotSession(chatId, {productId, sizeId, step: 'phone'});
         await telegramApiCall('sendMessage', {
           chat_id: chatId,
           text: [
@@ -446,7 +435,7 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
       }
     }
 
-    const reply = buildBotReply(data, orders);
+    const reply = await buildBotReply(data, orders);
     await telegramApiCall('sendMessage', {
       chat_id: chatId,
       text: reply.text,
@@ -503,12 +492,16 @@ async function startTelegramPollingIfConfigured(): Promise<void> {
   void poll();
 }
 
-async function createAppServer(): Promise<void> {
+export async function createAppServer(serverless = false) {
   const app = express();
+  // All API routes use this wrapper, including remote storage failures.
+  function route(handler: express.RequestHandler): express.RequestHandler {
+    return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+  }
   app.use(express.json({limit: '1mb'}));
 
   // Allow Telegram WebView & auto-capture public HTTPS host if deployed or tunneled
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     res.removeHeader('X-Frame-Options');
     const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '')
       .split(',')[0]
@@ -523,32 +516,59 @@ async function createAppServer(): Promise<void> {
       hostHeader.endsWith('.loca.lt');
     const proto = isTunnelHost ? 'https' : rawProto;
 
-    if (hostHeader && !hostHeader.includes('ais-dev-') && !hostHeader.includes('localhost')) {
+    if (!serverless && hostHeader && !hostHeader.includes('ais-dev-') && !hostHeader.includes('localhost')) {
       const candidate = `${proto}://${hostHeader}`;
-      if (isPublicHttpsUrl(candidate) && getSetting('miniapp_url') !== candidate) {
-        setSetting('miniapp_url', candidate);
+      if (isPublicHttpsUrl(candidate) && !await getSetting('miniapp_url')) {
+        await setSetting('miniapp_url', candidate);
         void syncTelegramMenuButton();
       }
     }
     next();
   });
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ok: true, database: getDbStats()});
+  app.post('/api/admin/login', requireAdmin, (_req, res) => res.json({ok: true}));
+  app.get('/api/admin/recipient', requireAdmin, route(async (_req, res) => {
+    res.json({recipient: await getSetting('notify_recipient') || TELEGRAM_ADMIN_CHAT_ID});
+  }));
+  app.put('/api/admin/recipient', requireAdmin, route(async (req, res) => {
+    const value = req.body?.recipient;
+    if (typeof value !== 'string' || (value && !/^(-?\d{1,20}|@[A-Za-z0-9_]{5,32})$/.test(value)))
+      return res.status(400).json({error: 'Telegram Chat ID yoki kanal nomini tekshiring.'});
+    await setSetting('notify_recipient', value);
+    res.json({recipient: value});
+  }));
+  app.use('/api', (req, res, next) => {
+    if (serverless && !cloud.configured && !['GET', 'HEAD'].includes(req.method))
+      return res.status(503).json({error: 'Saqlash uchun hostingda doimiy bazani ulang.'});
+    next();
   });
+  app.patch('/api/admin/products/:id', requireAdmin, route(async (req, res) => {
+    const original = (await getCatalogFromDb()).find(p => p.id === req.params.id);
+    if (!original) return res.status(404).json({error: 'Buket topilmadi.'});
+    if (JSON.stringify(original) !== JSON.stringify(req.body?.original))
+      return res.status(409).json({error: 'Buket yangilangan. Panelni qayta oching.'});
+    const product = editedProduct(original, req.body?.product);
+    if (!product) return res.status(400).json({error: 'Buket ma’lumotlarini tekshiring.'});
+    if (!await saveCatalogProduct(product, original)) return res.status(409).json({error: 'Buket yangilangan.'});
+    return res.json({product});
+  }));
+  app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  app.get('/api/health', route(async (_req, res) => {
+    res.json({ok: true, database: await getDbStats()});
+  }));
 
-  app.get('/api/products', (_req, res) => {
+  app.get('/api/products', route(async (_req, res) => {
     res.json({
-      catalog: getCatalogFromDb(),
+      catalog: await getCatalogFromDb(),
       customStems: CUSTOM_STEMS,
       customWrappings: CUSTOM_WRAPPINGS,
       deliveryOptions: DELIVERY_OPTIONS,
       districts: TASHKENT_DISTRICTS,
       deliverySlots: DELIVERY_SLOTS,
     });
-  });
+  }));
 
-  app.post('/api/products', (req, res) => {
+  app.post('/api/products', requireAdmin, route(async (req, res) => {
     const body = req.body as {
       name?: string;
       category?: string;
@@ -566,12 +586,12 @@ async function createAppServer(): Promise<void> {
       return;
     }
 
-    const id = `prod-${Date.now()}`;
+    const id = `prod-${randomUUID()}`;
     const image = body.image?.trim() || '/assets/aistudio/IMAGE_2026-12-06_15_10_19_86db761b.jpg';
     const priceNum = Math.round(Number(body.price));
     const discountPercent = Math.max(0, Math.min(90, Math.round(Number(body.discountPercent || 0))));
 
-    const newProduct = createProductInDb({
+    const newProduct = await createProductInDb({
       id,
       name: body.name.trim(),
       category: (body.category as any) || 'Atirgullar',
@@ -603,33 +623,33 @@ async function createAppServer(): Promise<void> {
     });
 
     res.status(201).json({product: newProduct});
-  });
+  }));
 
-  app.patch('/api/products/:id/discount', (req, res) => {
+  app.patch('/api/products/:id/discount', requireAdmin, route(async (req, res) => {
     const {discountPercent} = req.body as {discountPercent?: number};
-    const updated = updateProductDiscountInDb(req.params.id, Number(discountPercent || 0));
+    const updated = await updateProductDiscountInDb(req.params.id, Number(discountPercent || 0));
     if (!updated) {
       res.status(404).json({error: 'Mahsulot topilmadi'});
       return;
     }
     res.json({product: updated});
-  });
+  }));
 
-  app.delete('/api/products/:id', (req, res) => {
-    const deleted = deleteProductFromDb(req.params.id);
+  app.delete('/api/products/:id', requireAdmin, route(async (req, res) => {
+    const deleted = await deleteProductFromDb(req.params.id);
     if (!deleted) {
       res.status(404).json({error: 'Mahsulot topilmadi'});
       return;
     }
     res.json({ok: true});
-  });
+  }));
 
-  app.get('/api/orders', (_req, res) => {
-    const orders = getOrdersFromDb();
+  app.get('/api/orders', requireAdmin, route(async (_req, res) => {
+    const orders = await getOrdersFromDb();
     res.json({orders});
-  });
+  }));
 
-  app.post('/api/orders', async (req, res) => {
+  app.post('/api/orders', route(async (req, res) => {
     const body = req.body as Partial<FlowerOrder> & {items?: OrderItemRecord[]};
 
     const customerName = String(body.customerName || '').trim();
@@ -639,7 +659,7 @@ async function createAppServer(): Promise<void> {
     const deliverySlot = String(body.deliverySlot || DELIVERY_SLOTS[0]).trim();
     const deliveryMethodId = String(body.deliveryMethodId || 'standard-center').trim();
     const paymentMethod =
-      body.paymentMethod === 'Click / Payme' || body.paymentMethod === 'Telegram Pay'
+      body.paymentMethod === 'Click / Payme'
         ? body.paymentMethod
         : 'Naqd (Kuryerga)';
     const items = Array.isArray(body.items) ? body.items : [];
@@ -674,10 +694,10 @@ async function createAppServer(): Promise<void> {
     const deliveryPrice = qualifiesFreeDelivery ? 0 : deliveryOption.price;
     const total = subtotal + deliveryPrice;
 
-    const orderNumber = getNextOrderNumber();
+    const orderNumber = await getNextOrderNumber();
 
     const newOrder: FlowerOrder = {
-      id: `ord-${Date.now()}`,
+      id: `ord-${randomUUID()}`,
       orderNumber,
       createdAt: new Date().toISOString(),
       status: 'Qabul qilindi',
@@ -706,7 +726,7 @@ async function createAppServer(): Promise<void> {
       total,
     };
 
-    insertOrderToDb(newOrder);
+    await insertOrderToDb(newOrder);
 
     // Send live Telegram notifications if bot token is configured
     const summaryLines = [
@@ -725,9 +745,10 @@ async function createAppServer(): Promise<void> {
       summaryLines.push(`💌 Tabriknoma: "${newOrder.cardMessage}"`);
     }
 
-    if (TELEGRAM_BOT_TOKEN && TELEGRAM_ADMIN_CHAT_ID) {
+    const recipient = await getSetting('notify_recipient') || TELEGRAM_ADMIN_CHAT_ID;
+    if (TELEGRAM_BOT_TOKEN && recipient) {
       void telegramApiCall('sendMessage', {
-        chat_id: TELEGRAM_ADMIN_CHAT_ID,
+        chat_id: recipient,
         text: summaryLines.join('\n'),
       });
     }
@@ -739,9 +760,9 @@ async function createAppServer(): Promise<void> {
     }
 
     res.status(201).json({order: newOrder});
-  });
+  }));
 
-  app.patch('/api/orders/:id/status', async (req, res) => {
+  app.patch('/api/orders/:id/status', requireAdmin, route(async (req, res) => {
     const {id} = req.params;
     const nextStatus = req.body?.status as OrderStatus;
     if (!VALID_STATUSES.includes(nextStatus)) {
@@ -749,7 +770,7 @@ async function createAppServer(): Promise<void> {
       return;
     }
 
-    const updatedOrder = updateOrderStatusInDb(id, nextStatus);
+    const updatedOrder = await updateOrderStatusInDb(id, nextStatus);
     if (!updatedOrder) {
       res.status(404).json({error: 'Buyurtma topilmadi.'});
       return;
@@ -763,22 +784,22 @@ async function createAppServer(): Promise<void> {
     }
 
     res.json({order: updatedOrder});
-  });
+  }));
 
-  app.get('/api/bot/status', async (_req, res) => {
+  app.get('/api/bot/status', requireAdmin, route(async (_req, res) => {
     let botUsername: string | null = null;
     if (TELEGRAM_BOT_TOKEN) {
       const me = (await telegramApiCall('getMe')) as {username?: string} | null;
       botUsername = me?.username || null;
     }
-    const activeUrl = getActiveMiniAppUrl();
+    const activeUrl = await getActiveMiniAppUrl();
     res.json({
       configured: Boolean(TELEGRAM_BOT_TOKEN && botUsername),
       botUsername,
       miniAppUrl: activeUrl,
       isPrivateDevUrl: !isPublicHttpsUrl(activeUrl),
       webhookUrl: `${activeUrl}/api/telegram/webhook`,
-      database: getDbStats(),
+      database: await getDbStats(),
       botFatherCommands: [
         'start - Gul do‘koni va Mini-ilovani ochish',
         'katalog - Yangi buketlar katalogi',
@@ -786,9 +807,9 @@ async function createAppServer(): Promise<void> {
         'buyurtmalar - Faol buyurtma holatini tekshirish',
       ],
     });
-  });
+  }));
 
-  app.post('/api/bot/miniapp-url', async (req, res) => {
+  app.post('/api/bot/miniapp-url', requireAdmin, route(async (req, res) => {
     const rawUrl = String(req.body?.url || '').trim().replace(/\/$/, '');
     if (!isPublicHttpsUrl(rawUrl)) {
       res.status(400).json({
@@ -797,25 +818,32 @@ async function createAppServer(): Promise<void> {
       });
       return;
     }
-    setSetting('miniapp_url', rawUrl);
+    await setSetting('miniapp_url', rawUrl);
     await syncTelegramMenuButton();
     res.json({ok: true, miniAppUrl: rawUrl});
-  });
+  }));
 
-  app.post('/api/bot/simulate', (req, res) => {
+  app.post('/api/bot/simulate', requireAdmin, route(async (req, res) => {
     const command = String(req.body?.command || '/start');
-    const orders = getOrdersFromDb();
-    const reply = buildBotReply(command, orders);
+    const orders = await getOrdersFromDb();
+    const reply = await buildBotReply(command, orders);
     res.json({reply});
-  });
+  }));
 
-  app.post('/api/telegram/webhook', async (req, res) => {
+  app.post('/api/telegram/webhook', route(async (req, res) => {
+    if (process.env.VERCEL && (!process.env.TELEGRAM_WEBHOOK_SECRET ||
+        req.get('X-Telegram-Bot-Api-Secret-Token') !== process.env.TELEGRAM_WEBHOOK_SECRET))
+      return res.sendStatus(403);
     if (req.body && typeof req.body === 'object') {
       await handleTelegramUpdate(req.body as Record<string, unknown>);
     }
     res.json({ok: true});
-  });
+  }));
 
+  app.use('/api', ((err, _req, res, _next) => {
+    res.status(503).json({error: 'Saqlash xizmati bilan aloqa yo‘q. Keyinroq qayta urinib ko‘ring.'});
+  }) as express.ErrorRequestHandler);
+  if (serverless) return app;
   const httpServer = http.createServer(app);
 
   if (!IS_PROD) {
@@ -832,7 +860,7 @@ async function createAppServer(): Promise<void> {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    app.get('*', async (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
@@ -841,6 +869,7 @@ async function createAppServer(): Promise<void> {
     console.log(`SOFIA FLOWERS serveri http://localhost:${PORT} portida ishga tushdi`);
     void startTelegramPollingIfConfigured();
   });
+  return app;
 }
 
-void createAppServer();
+if (!process.env.VERCEL) void createAppServer();

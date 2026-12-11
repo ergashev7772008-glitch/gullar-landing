@@ -128,33 +128,7 @@ export function CartCheckoutView({
       onClearCart();
       setConfirmedOrder(data.order);
     } catch {
-      const fullAddress = locationPinned
-        ? `${address.trim()} (Karta: ${mapCoords.lat.toFixed(5)}, ${mapCoords.lng.toFixed(5)})`
-        : address.trim();
-      const localOrder: FlowerOrder = {
-        id: `local-${Date.now()}`,
-        orderNumber: `#SF-${Math.floor(1000 + Math.random() * 9000)}`,
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
-        isSurprise,
-        recipientName: isSurprise ? recipientName.trim() : undefined,
-        recipientPhone: isSurprise ? recipientPhone.trim() : undefined,
-        district,
-        address: fullAddress,
-        deliveryMethodId,
-        deliverySlot,
-        cardMessage: cardMessage.trim() || undefined,
-        paymentMethod,
-        items: items.map(({cartKey: _omit, ...rest}) => rest),
-        subtotal,
-        deliveryCost,
-        total,
-        status: 'Qabul qilindi',
-        createdAt: new Date().toLocaleTimeString('uz-UZ', {hour: '2-digit', minute: '2-digit'}),
-      };
-      onOrderCreated(localOrder);
-      onClearCart();
-      setConfirmedOrder(localOrder);
+      setErrorMsg('Buyurtma saqlanmadi. Iltimos, qayta urinib ko‘ring.');
     } finally {
       setSubmitting(false);
     }

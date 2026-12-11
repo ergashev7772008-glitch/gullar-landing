@@ -1,3 +1,4 @@
+import {matchesSearch} from '../data/search';
 import {Check, Flower2, Minus, Plus, Search, X} from 'lucide-react';
 import {useMemo, useState} from 'react';
 import exclamationMascot from '../assets/images/exclamation_3d_mascot_1796551093281.jpg';
@@ -26,28 +27,16 @@ export function CatalogSection({
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
-  const [activeProduct, setActiveProduct] = useState<BouquetProduct | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const activeProduct = products.find(p => p.id === activeId);
   const [modalSizeId, setModalSizeId] = useState<string>('');
   const [modalQty, setModalQty] = useState<number>(1);
   const [modalImage, setModalImage] = useState<string>('');
 
   const filteredProducts = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return products.filter((item) => {
-      const matchesCategory =
-        selectedCategory === 'Barchasi' || item.category === selectedCategory;
-      if (!matchesCategory) return false;
-      if (!query) return true;
-      const haystack = [
-        item.name,
-        item.subtitle,
-        item.description,
-        ...item.palette.map((p) => p.name),
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(query);
-    });
+    return products.filter(product =>
+      (selectedCategory === 'Barchasi' || product.category === selectedCategory) &&
+      matchesSearch(product, searchQuery));
   }, [products, selectedCategory, searchQuery]);
 
   const getActiveSize = (product: BouquetProduct): BouquetSizeOption => {
@@ -66,7 +55,7 @@ export function CatalogSection({
 
   const openModal = (product: BouquetProduct) => {
     const currentSize = getActiveSize(product);
-    setActiveProduct(product);
+    setActiveId(product.id);
     setModalSizeId(currentSize.id);
     setModalQty(1);
     setModalImage(product.image);
@@ -115,7 +104,7 @@ export function CatalogSection({
 
         <div className="relative w-full lg:w-72">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E5E56]"
+            className="pointer-events-none absolute left-3.5 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E5E56]"
             aria-hidden="true"
           />
           <input
@@ -228,14 +217,14 @@ export function CatalogSection({
                       {product.category} <span aria-hidden="true">·</span> {product.deliveryTime}
                     </span>
                     <div
-                      className="flex items-center gap-1"
+                      className="flex shrink-0 items-center gap-1"
                       aria-label={`Rang uyg‘unligi: ${product.palette.map((p) => p.name).join(', ')}`}
                       title={product.palette.map((p) => p.name).join(' · ')}
                     >
                       {product.palette.map((swatch) => (
                         <span
-                          key={swatch.name}
-                          className="h-3.5 w-3.5 rounded-full border border-[#EADFD3]"
+                          key={swatch.name} title={swatch.name}
+                          className="h-3.5 w-3.5 inline-block shrink-0 rounded-full border border-black/20"
                           style={{backgroundColor: swatch.hex}}
                         />
                       ))}
@@ -342,7 +331,7 @@ export function CatalogSection({
           role="dialog"
           aria-modal="true"
           aria-labelledby="pdp-title"
-          onClick={() => setActiveProduct(null)}
+          onClick={() => setActiveId(null)}
         >
           <div
             className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border border-[#EADFD3] bg-[#FBF8F3] sm:rounded-2xl"
@@ -405,7 +394,7 @@ export function CatalogSection({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setActiveProduct(null)}
+                    onClick={() => setActiveId(null)}
                     aria-label="Oynani yopish"
                     className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[#6E5E56] hover:bg-[#F4EDE4] hover:text-[#241C19]"
                   >
@@ -423,7 +412,7 @@ export function CatalogSection({
                     {activeProduct.palette.map((swatch) => (
                       <div key={swatch.name} className="flex items-center gap-2 text-xs text-[#6E5E56]">
                         <span
-                          className="h-4 w-4 rounded-full border border-[#EADFD3]"
+                          className="h-4 w-4 inline-block shrink-0 rounded-full border border-black/20"
                           style={{backgroundColor: swatch.hex}}
                         />
                         <span>{swatch.name}</span>
@@ -506,7 +495,7 @@ export function CatalogSection({
                     type="button"
                     onClick={() => {
                       onAddToCart(activeProduct, activeModalSize, modalQty);
-                      setActiveProduct(null);
+                      setActiveId(null);
                     }}
                     className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#DF1B62] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#C01453]"
                   >

@@ -1,4 +1,5 @@
-import {MapPin, Phone, ShieldCheck, ShoppingBag} from 'lucide-react';
+import {useEffect, useRef} from 'react';
+import {MapPin, Phone, ShoppingBag} from 'lucide-react';
 
 export type MiniAppTab = 'catalog' | 'cart' | 'admin';
 
@@ -13,14 +14,30 @@ export function MiniAppHeader({
   onSelectTab,
   cartCount,
 }: MiniAppHeaderProps) {
+  const taps = useRef({count: 0, last: 0});
+  const brand = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    function reset(event: MouseEvent) {
+      if (!brand.current?.contains(event.target as Node)) taps.current.count = 0;
+    }
+    document.addEventListener('click', reset, true);
+    return () => document.removeEventListener('click', reset, true);
+  }, []);
+  function pressBrand() {
+    const now = performance.now();
+    const count = now - taps.current.last <= 700 ? taps.current.count + 1 : 1;
+    taps.current = {count: count === 5 ? 0 : count, last: now};
+    if (count === 5) onSelectTab('admin');
+    else onSelectTab('catalog');
+  }
   return (
     <header className="sticky top-0 z-30 border-b border-[#EADFD3] bg-[#FBF8F3]/95 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-baseline gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => onSelectTab('catalog')}
-            className="font-display text-xl font-semibold tracking-wider text-[#241C19] whitespace-nowrap shrink-0 sm:text-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DF1B62] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF8F3] rounded-sm"
+            ref={brand} onClick={pressBrand}
+            className="touch-manipulation select-none font-display text-xl font-semibold tracking-wider text-[#241C19] whitespace-nowrap shrink-0 sm:text-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DF1B62] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FBF8F3] rounded-sm"
           >
             SOFIA FLOWERS
           </button>
@@ -46,19 +63,6 @@ export function MiniAppHeader({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onSelectTab('admin')}
-            className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-              activeTab === 'admin'
-                ? 'border-[#241C19] bg-[#241C19] text-white'
-                : 'border-[#EADFD3] bg-white/80 text-[#6E5E56] hover:text-[#241C19]'
-            }`}
-          >
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            <span>Admin</span>
-          </button>
-
           <button
             type="button"
             onClick={() => onSelectTab('cart')}

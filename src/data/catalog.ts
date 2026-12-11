@@ -119,9 +119,10 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '50–70 daq',
     featured: true,
     palette: [
-      { name: 'Yorqin fuksiya', hex: '#DF1B62' },
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
+      { name: 'Moviy', hex: '#90C3E4' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
+      { name: 'Yorqin fuksiya', hex: '#C92678' },
     ],
     sizes: [
       {
@@ -150,9 +151,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '50–70 daq',
     featured: true,
     palette: [
-      { name: 'Yorqin fuksiya', hex: '#DF1B62' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
+      { name: 'Yorqin fuksiya', hex: '#C92678' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
     ],
     sizes: [
       {
@@ -179,9 +180,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '50–70 daq',
     featured: true,
     palette: [
-      { name: 'Mayin pushti', hex: '#DF1B62' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Shaftoli krem', hex: '#F4EDE4' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
+      { name: 'Shaftoli krem', hex: '#F8D9BA' },
     ],
     sizes: [
       {
@@ -206,9 +207,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     ],
     deliveryTime: '50–70 daq',
     palette: [
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Krem ipak', hex: '#F4EDE4' },
-      { name: 'Iliq asal', hex: '#FFF0E4' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
+      { name: 'Krem ipak', hex: '#F3E8CB' },
+      { name: 'Iliq asal', hex: '#E9C890' },
     ],
     sizes: [
       {
@@ -236,9 +237,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '50–70 daq',
     featured: true,
     palette: [
-      { name: 'Yoqut qizil', hex: '#DF1B62' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Oltin sariq', hex: '#D95204' },
+      { name: 'Yoqut qizil', hex: '#9B203B' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
+      { name: 'Oltin sariq', hex: '#E8BA42' },
     ],
     sizes: [
       {
@@ -263,9 +264,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '45–60 daq',
     featured: true,
     palette: [
-      { name: 'Yoqut qizil', hex: '#DF1B62' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
+      { name: 'Yoqut qizil', hex: '#9B203B' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
     ],
     sizes: [
       {
@@ -290,9 +291,10 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '45–60 daq',
     featured: true,
     palette: [
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Yorqin fuksiya', hex: '#DF1B62' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
+      { name: 'Liloviy', hex: '#AF91C9' },
+      { name: 'Yashil', hex: '#547953' },
     ],
     sizes: [
       {
@@ -317,9 +319,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '45–60 daq',
     featured: true,
     palette: [
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
-      { name: 'Yorqin fuksiya', hex: '#DF1B62' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
+      { name: 'Moviy', hex: '#90C3E4' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
     ],
     sizes: [
       {
@@ -344,9 +346,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '45–60 daq',
     featured: true,
     palette: [
-      { name: 'Shaftoli krem', hex: '#FFF0E4' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
+      { name: 'Moviy', hex: '#90C3E4' },
+      { name: 'Shaftoli krem', hex: '#F8D9BA' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
     ],
     sizes: [
       {
@@ -370,9 +372,8 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     ],
     deliveryTime: '45–60 daq',
     palette: [
-      { name: 'Yorqin fuksiya', hex: '#DF1B62' },
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
     ],
     sizes: [
       {
@@ -397,9 +398,10 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '45–60 daq',
     featured: true,
     palette: [
-      { name: 'Yorqin fuksiya', hex: '#DF1B62' },
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
-      { name: 'Shaftoli krem', hex: '#FFF0E4' },
+      { name: 'Yorqin fuksiya', hex: '#C92678' },
+      { name: 'Yalpiz', hex: '#A6D9C4' },
+      { name: 'Liloviy', hex: '#AF91C9' },
+      { name: 'Shaftoli krem', hex: '#F8D9BA' },
     ],
     sizes: [
       {
@@ -423,9 +425,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     ],
     deliveryTime: '45–60 daq',
     palette: [
-      { name: 'Shaftoli krem', hex: '#FFF0E4' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Krem ipak', hex: '#F4EDE4' },
+      { name: 'Sapfir moviy', hex: '#315EA7' },
+      { name: 'Krem ipak', hex: '#F3E8CB' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
     ],
     sizes: [
       {
@@ -450,9 +452,8 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '45–60 daq',
     featured: true,
     palette: [
-      { name: 'Yorqin fuksiya', hex: '#DF1B62' },
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
+      { name: 'Yorqin fuksiya', hex: '#C92678' },
+      { name: 'Yashil', hex: '#547953' },
     ],
     sizes: [
       {
@@ -477,9 +478,9 @@ export const BOUQUET_CATALOG: BouquetProduct[] = [
     deliveryTime: '45–60 daq',
     featured: true,
     palette: [
-      { name: 'Mayin pushti', hex: '#FCE7EF' },
-      { name: 'Marvarid oq', hex: '#FBF8F3' },
-      { name: 'Yorqin fuksiya', hex: '#DF1B62' },
+      { name: 'Mayin pushti', hex: '#F1BCCC' },
+      { name: 'Marvarid oq', hex: '#FFFCF6' },
+      { name: 'Yashil', hex: '#547953' },
     ],
     sizes: [
       {
@@ -607,4 +608,11 @@ export const DELIVERY_SLOTS: string[] = [
 
 export function formatSom(amount: number): string {
   return `${amount.toLocaleString('ru-RU').replace(/,/g, ' ')} so'm`;
+}
+
+export function storefrontProduct(product: BouquetProduct): BouquetProduct {
+  const percent = product.discountPercent || 0;
+  if (percent <= 0) return product;
+  return {...product, sizes: product.sizes.map(size => ({...size, originalPrice: size.price,
+    price: Math.round(size.price * (1 - percent / 100)), discountLabel: '-' + percent + '%'}))};
 }
