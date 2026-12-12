@@ -21,7 +21,10 @@ View your app in AI Studio: https://ai.studio/apps/d3d2a4e1-4fc4-42a7-b987-d9fbb
 
 ### Hosting va admin panel
 
-Vercel loyihasida Upstash Redis bazasini Production muhitiga ulang.
+Yopiq Vercel Blob ombori loyihaga ulanganda server avtomatik ravishda
+`BLOB_READ_WRITE_TOKEN` orqali katalog va buyurtmalarni saqlaydi.
+
+Muqobil usul sifatida Vercel loyihasida Upstash Redis bazasini Production muhitiga ulang.
 Server integratsiya bergan `UPSTASH_REDIS_REST_URL` va
 `UPSTASH_REDIS_REST_TOKEN` qiymatlarini o‘qiydi. `KV_REST_API_URL` va
 `KV_REST_API_TOKEN` nomlari ham qo‘llanadi. Ulagach qayta deploy qiling.

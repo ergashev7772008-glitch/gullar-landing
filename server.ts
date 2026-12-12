@@ -17,7 +17,9 @@ import {
 } from './src/data/catalog.ts';
 import {randomUUID} from 'node:crypto';
 import {requireAdmin, editedProduct} from './src/server/admin.ts';
-import * as cloud from './src/server/redis.ts';
+import * as redis from './src/server/redis.ts';
+import * as blob from './src/server/blob.ts';
+const cloud = redis.configured ? redis : blob.configured ? blob : redis;
 const storage = process.env.VERCEL ? cloud : await import('./src/server/db.ts');
 const {clearBotSession, createProductInDb, deleteProductFromDb, getBotSession, getCatalogFromDb, getDbStats, getNextOrderNumber, getOrdersFromDb, getSetting, insertOrderToDb, setBotSession, setSetting, updateOrderStatusInDb, updateProductDiscountInDb, upsertTelegramUser, saveCatalogProduct} = storage;
 
