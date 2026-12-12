@@ -1,5 +1,5 @@
 // Private documents. Compare ETags at the origin so parallel edits cannot silently collide.
-import {get, put, BlobPreconditionFailedError} from '@vercel/blob';
+import {get, head, BlobNotFoundError, put, BlobPreconditionFailedError} from '@vercel/blob';
 import {BOUQUET_CATALOG, type BouquetProduct, type FlowerOrder, type OrderStatus} from '../data/catalog.ts';
 import type {BotSessionRecord} from './db.ts';
 
@@ -13,13 +13,20 @@ async function read<T>(name: string, initial: T) {
 
 async function change<T>(name: string, initial: T, update: (value: T) => T | undefined) {
   for (let attempt = 0; attempt < 4; attempt++) {
-    const {value, etag} = await read(name, initial);
+    const pathname = 'shop/v1/' + name + '.json';
+    let etag: string | undefined;
+    try {
+      etag = (await head(pathname)).etag;
+    } catch (error) {
+      if (!(error instanceof BlobNotFoundError)) throw error;
+    }
+    const {value} = await read(name, initial);
     const next = update(value);
     if (next === undefined) return undefined;
     try {
       await put('shop/v1/' + name + '.json', JSON.stringify(next), {
         access: 'private', addRandomSuffix: false, contentType: 'application/json',
-        allowOverwrite: Boolean(etag), ifMatch: etag,
+        ...(etag ? {ifMatch: etag} : {allowOverwrite: false}),
       });
       return next;
     } catch (error) {
