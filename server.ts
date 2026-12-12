@@ -1,3 +1,4 @@
+import {productImage} from './src/server/product-image.ts';
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
@@ -352,6 +353,8 @@ async function handleTelegramUpdate(update: Record<string, unknown>): Promise<vo
             total,
           };
           await insertOrderToDb(newOrder);
+          const recipient = await getSetting('notify_recipient') || TELEGRAM_ADMIN_CHAT_ID;
+          if (recipient) await telegramApiCall('sendMessage', {chat_id: recipient, text: '🌸 Yangi buyurtma #' + newOrder.orderNumber + '\n' + newOrder.items.map(i => i.name + ' × ' + i.quantity).join('\n')});
 
           await telegramApiCall('sendMessage', {
             chat_id: chatId,
@@ -530,12 +533,14 @@ export async function createAppServer(serverless = false) {
 
   app.post('/api/admin/login', requireAdmin, (_req, res) => res.json({ok: true}));
   app.get('/api/admin/recipient', requireAdmin, route(async (_req, res) => {
-    res.json({recipient: await getSetting('notify_recipient') || TELEGRAM_ADMIN_CHAT_ID});
+    res.json({recipient: await getSetting('notify_recipient') || TELEGRAM_ADMIN_CHAT_ID, botConfigured: Boolean(TELEGRAM_BOT_TOKEN)});
   }));
   app.put('/api/admin/recipient', requireAdmin, route(async (req, res) => {
     const value = req.body?.recipient;
     if (typeof value !== 'string' || (value && !/^(-?\d{1,20}|@[A-Za-z0-9_]{5,32})$/.test(value)))
       return res.status(400).json({error: 'Telegram Chat ID yoki kanal nomini tekshiring.'});
+    if (value && TELEGRAM_BOT_TOKEN && !await telegramApiCall('getChat', {chat_id: value}))
+      return res.status(400).json({error: 'Bot bu chatni topmadi. Botda /start ni bosing va raqamli Chat ID kiriting.'});
     await setSetting('notify_recipient', value);
     res.json({recipient: value});
   }));
@@ -549,7 +554,12 @@ export async function createAppServer(serverless = false) {
     if (!original) return res.status(404).json({error: 'Buket topilmadi.'});
     if (JSON.stringify(original) !== JSON.stringify(req.body?.original))
       return res.status(409).json({error: 'Buket yangilangan. Panelni qayta oching.'});
-    const product = editedProduct(original, req.body?.product);
+    const edit = req.body?.product;
+    if (edit && edit.image !== original.image) {
+      try { edit.image = await productImage(edit.image); }
+      catch { return res.status(400).json({error: 'Rasm manzilini tekshiring.'}); }
+    }
+    const product = editedProduct(original, edit);
     if (!product) return res.status(400).json({error: 'Buket ma’lumotlarini tekshiring.'});
     if (!await saveCatalogProduct(product, original)) return res.status(409).json({error: 'Buket yangilangan.'});
     return res.json({product});
@@ -589,7 +599,9 @@ export async function createAppServer(serverless = false) {
     }
 
     const id = `prod-${randomUUID()}`;
-    const image = body.image?.trim() || '/assets/aistudio/IMAGE_2026-12-06_15_10_19_86db761b.jpg';
+    let image: string;
+    try { image = await productImage(body.image?.trim() || ''); }
+    catch { return res.status(400).json({error: 'Ochilgan rasmning HTTPS manzilini kiriting.'}); }
     const priceNum = Math.round(Number(body.price));
     const discountPercent = Math.max(0, Math.min(90, Math.round(Number(body.discountPercent || 0))));
 
@@ -597,29 +609,20 @@ export async function createAppServer(serverless = false) {
       id,
       name: body.name.trim(),
       category: (body.category as any) || 'Atirgullar',
-      subtitle: body.subtitle?.trim() || 'Yangi mualliflik guldastasi',
-      description: body.description?.trim() || 'Yangi qo‘shilgan sara gullar kompozitsiyasi.',
+      subtitle: body.subtitle?.trim() || '',
+      description: body.description?.trim() || '',
       image,
       gallery: [image],
-      deliveryTime: body.deliveryTime?.trim() || '60-90 daqiqa',
+      deliveryTime: body.deliveryTime?.trim() || '',
       featured: true,
       discountPercent,
-      palette: [
-        {name: 'Pushti', hex: '#DF1B62'},
-        {name: 'Krem', hex: '#FBF8F3'},
-      ],
+      palette: [],
       sizes: [
         {
           id: 'standard',
           label: 'Standart',
-          stemCount: body.stemCount?.trim() || '15 dona',
+          stemCount: body.stemCount?.trim() || '',
           price: priceNum,
-        },
-        {
-          id: 'luxe',
-          label: 'Lyuks',
-          stemCount: '25 dona',
-          price: Math.round(priceNum * 1.45),
         },
       ],
     });
@@ -749,13 +752,13 @@ export async function createAppServer(serverless = false) {
 
     const recipient = await getSetting('notify_recipient') || TELEGRAM_ADMIN_CHAT_ID;
     if (TELEGRAM_BOT_TOKEN && recipient) {
-      void telegramApiCall('sendMessage', {
+      await telegramApiCall('sendMessage', {
         chat_id: recipient,
         text: summaryLines.join('\n'),
       });
     }
     if (TELEGRAM_BOT_TOKEN && newOrder.telegramChatId) {
-      void telegramApiCall('sendMessage', {
+      await telegramApiCall('sendMessage', {
         chat_id: newOrder.telegramChatId,
         text: `✅ Buyurtmangiz #${newOrder.orderNumber} qabul qilindi!\nFloristlarimiz gullarni tayyorlashni boshlashdi.\n\nJami: ${formatSom(newOrder.total)}`,
       });
@@ -779,7 +782,7 @@ export async function createAppServer(serverless = false) {
     }
 
     if (TELEGRAM_BOT_TOKEN && updatedOrder.telegramChatId) {
-      void telegramApiCall('sendMessage', {
+      await telegramApiCall('sendMessage', {
         chat_id: updatedOrder.telegramChatId,
         text: `🌿 Buyurtma #${updatedOrder.orderNumber} holati yangilandi:\nYangi holat: ${nextStatus}`,
       });

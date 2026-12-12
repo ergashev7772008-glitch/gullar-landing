@@ -509,8 +509,8 @@ export function getDbStats() {
 }
 
 export function saveCatalogProduct(p: BouquetProduct, _original: BouquetProduct) {
-  return Boolean(db.prepare('UPDATE bouquets SET name=?, subtitle=?, description=?, palette_json=?, sizes_json=? WHERE id=?')
-    .run(p.name, p.subtitle, p.description, JSON.stringify(p.palette), JSON.stringify(p.sizes), p.id).changes);
+  return Boolean(db.prepare('UPDATE bouquets SET image=?, gallery_json=?, name=?, subtitle=?, description=?, palette_json=?, sizes_json=? WHERE id=?')
+    .run(p.image, JSON.stringify(p.gallery || [p.image]), p.name, p.subtitle, p.description, JSON.stringify(p.palette), JSON.stringify(p.sizes), p.id).changes);
 }
 
 db.exec('BEGIN');

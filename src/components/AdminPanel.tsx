@@ -1,3 +1,4 @@
+import {ImageFile} from './ImageFile';
 import {ProductEditor} from './ProductEditor';
 import {
   Bell,
@@ -77,7 +78,7 @@ export function AdminPanel({
   const [subtitle, setSubtitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
-  const [stemCount, setStemCount] = useState('15 dona');
+  const [stemCount, setStemCount] = useState('');
   const [image, setImage] = useState(PRESET_IMAGES[0]);
   const [discountPercent, setDiscountPercent] = useState('0');
   const [submitting, setSubmitting] = useState(false);
@@ -87,10 +88,11 @@ export function AdminPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // Notification recipient state
+  const [botReady, setBotReady] = useState<boolean>();
   const [notifyRecipient, setNotifyRecipient] = useState('');
   useEffect(() => {
     if (auth) fetch('/api/admin/recipient', {headers: {Authorization: auth}})
-      .then(res => res.ok ? res.json() : null).then(data => {if (data) setNotifyRecipient(data.recipient);}).catch(() => {});
+      .then(res => res.ok ? res.json() : null).then(data => {if (data) {setNotifyRecipient(data.recipient); setBotReady(data.botConfigured); }}).catch(() => {});
   }, [auth]);
 
   const showToast = (msg: string) => {
@@ -366,8 +368,9 @@ export function AdminPanel({
 
                     <div className="mt-3 space-y-1 border-t border-[#F4EDE4] pt-2.5 text-xs text-[#6E5E56]">
                       {order.items.map((item, idx) => (
-                        <div key={idx} className="flex justify-between">
-                          <span>
+                        <div key={idx} className="flex items-center gap-2">
+                          {(products.find(p => p.id === item.productId)?.image || item.image) && <img className="h-12 w-12 rounded-lg object-cover" referrerPolicy="no-referrer" src={products.find(p => p.id === item.productId)?.image || item.image} alt={item.name}/>}
+                          <span className="flex-1">
                             {item.name} ({item.variantLabel}) × {item.quantity}
                           </span>
                           <span className="tabular-nums font-medium text-[#241C19]">
@@ -511,6 +514,7 @@ export function AdminPanel({
                 onChange={(e) => setImage(e.target.value)}
                 className="mb-2 w-full rounded-xl border border-[#EADFD3] bg-white px-3.5 py-2 text-xs text-[#241C19] focus:border-[#DF1B62] focus:outline-none"
               />
+              <ImageFile onChange={setImage}/>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {PRESET_IMAGES.map((imgUrl) => (
                   <button
@@ -638,8 +642,9 @@ export function AdminPanel({
             </h2>
             <p className="mt-1 text-xs text-[#6E5E56]">
               Yangi buyurtma tushganda xabar yuboriladigan mas’ul shaxsning Telegram
-              username yoki Chat ID sini kiriting.
+              raqamli Chat ID sini kiriting. Qabul qiluvchi avval botda /start ni bosishi kerak.
             </p>
+            {botReady === false && <p role="status">Xabar yuborish uchun hostingda TELEGRAM_BOT_TOKEN ni sozlang.</p>}
             <div className="mt-4 flex flex-col gap-3 sm:flex-row">
               <input
                 type="text"
